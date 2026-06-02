@@ -1,0 +1,1234 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Global Queue Configuration Engine</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/static/socket.io.min.js"></script>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                background: #f4f6f9;
+                color: #333;
+                margin: 0;
+                padding: 30px;
+            }
+            .wrapper {
+                max-width: 750px;
+                margin: 0 auto;
+            }
+            .header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 25px;
+                border-bottom: 2px solid #e1e4e8;
+                padding-bottom: 15px;
+            }
+            .card {
+                background: white;
+                padding: 24px;
+                border-radius: 12px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+                margin-bottom: 20px;
+                border: 1px solid #e1e4e8;
+            }
+            .lock-screen {
+                text-align: center;
+                padding: 60px 20px;
+            }
+            .setting-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 15px 0;
+                border-bottom: 1px solid #f0f2f5;
+            }
+            .setting-row:last-child {
+                border-bottom: none;
+            }
+
+            /* High Performance Toggle Switches */
+            .switch {
+                position: relative;
+                display: inline-block;
+                width: 50px;
+                height: 26px;
+            }
+            .switch input {
+                opacity: 0;
+                width: 0;
+                height: 0;
+            }
+            .slider {
+                position: absolute;
+                cursor: pointer;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background-color: #bfbfbf;
+                transition: 0.3s;
+                border-radius: 34px;
+            }
+            .slider:before {
+                position: absolute;
+                content: "";
+                height: 18px;
+                width: 18px;
+                left: 4px;
+                bottom: 4px;
+                background-color: white;
+                transition: 0.3s;
+                border-radius: 50%;
+            }
+            input:checked + .slider {
+                background-color: #52c41a;
+            }
+            input:checked + .slider:before {
+                transform: translateX(24px);
+            }
+
+            input[type="password"],
+            input[type="number"] {
+                width: 100%;
+                padding: 12px;
+                font-size: 1rem;
+                border-radius: 6px;
+                border: 1px solid #d9d9d9;
+                margin-top: 8px;
+                box-sizing: border-box;
+            }
+            button {
+                background: #1890ff;
+                color: white;
+                border: none;
+                padding: 12px 24px;
+                font-size: 1rem;
+                font-weight: bold;
+                border-radius: 6px;
+                cursor: pointer;
+                transition: background 0.2s;
+            }
+            button:hover {
+                background: #40a9ff;
+            }
+            .btn-danger {
+                background: #ff4d4f;
+            }
+            .btn-danger:hover {
+                background: #ff7875;
+            }
+            .group-block {
+                border: 1px solid #e8e8e8;
+                border-radius: 8px;
+                padding: 16px;
+                margin-bottom: 12px;
+                background: #fafafa;
+            }
+            .group-block-header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                margin-bottom: 12px;
+            }
+            .station-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 6px 0;
+                border-bottom: 1px solid #f0f0f0;
+                font-size: 0.95rem;
+            }
+            .btn-sm {
+                width: auto !important;
+                padding: 5px 12px !important;
+                font-size: 0.82rem !important;
+                margin: 0 !important;
+            }
+            .input-sm {
+                width: 65px;
+                padding: 5px 8px;
+                border-radius: 4px;
+                border: 1px solid #d9d9d9;
+                font-size: 0.9rem;
+                box-sizing: border-box;
+            }
+            .hidden {
+                display: none !important;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrapper">
+            <!-- GATEWAY LAYER: Keeps unauthorized network access locked out -->
+            <div class="card lock-screen" id="gate-container">
+                <h2 style="margin: 0; color: #ff4d4f">
+                    System Configuration Access
+                </h2>
+                <p style="color: #8c8c8c; margin-bottom: 30px">
+                    Provide the unique application instance token generated in
+                    your terminal on app startup.
+                </p>
+                <div style="max-width: 400px; margin: 0 auto">
+                    <input
+                        type="password"
+                        id="sysTokenInput"
+                        placeholder="Paste runtime instance token..."
+                    />
+                    <button
+                        style="width: 100%; margin-top: 15px"
+                        onclick="authenticateConfigAdmin()"
+                    >
+                        Unlock Configuration System
+                    </button>
+                </div>
+            </div>
+
+            <!-- MAIN ENGINE CONTROLS: Unveils upon successful token submission -->
+            <div id="main-config-dashboard" class="hidden">
+                <div class="header">
+                    <h1 style="margin: 0; font-size: 1.8rem">
+                        System Controls & Toggles
+                    </h1>
+                    <button
+                        class="btn-danger"
+                        style="padding: 8px 16px"
+                        onclick="lockDashboardOut()"
+                    >
+                        Secure Session
+                    </button>
+                </div>
+
+                <!-- Global Parameter Toggles Matrix -->
+                <div class="card">
+                    <h3
+                        style="
+                            margin-top: 0;
+                            color: #1890ff;
+                            border-bottom: 1px solid #f0f0f0;
+                            padding-bottom: 10px;
+                        "
+                    >
+                        Global System Features
+                    </h3>
+
+                    <div class="setting-row">
+                        <div>
+                            <strong>Mobile QR Kiosk Generation</strong>
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Enables or disables customers scanning code
+                                blocks to create virtual tickets.
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input
+                                type="checkbox"
+                                id="qr_kiosk_enabled"
+                                onchange="
+                                    toggleFeatureGate('qr_kiosk_enabled', this)
+                                "
+                            />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div>
+                            <strong
+                                >Synthesized Sound & Voice Announcements</strong
+                            >
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Enables central lobby TV monitors to broadcast
+                                spoken audio reminders.
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input
+                                type="checkbox"
+                                id="sound_alerts_enabled"
+                                onchange="
+                                    toggleFeatureGate(
+                                        'sound_alerts_enabled',
+                                        this,
+                                    )
+                                "
+                            />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <div>
+                            <strong
+                                >Show Direction Arrows on Display Board</strong
+                            >
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Shows directional arrows (&#8593; &#8592;
+                                &#8594;) next to station names on the lobby
+                                display board.
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input
+                                type="checkbox"
+                                id="show_arrows"
+                                onchange="
+                                    toggleFeatureGate('show_arrows', this)
+                                "
+                            />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div
+                        class="setting-row"
+                        style="
+                            flex-direction: column;
+                            align-items: flex-start;
+                            gap: 10px;
+                        "
+                    >
+                        <div>
+                            <strong>Department / Company Name</strong>
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Displayed above the station board header on the
+                                lobby display screen.
+                            </div>
+                        </div>
+                        <div
+                            style="
+                                display: flex;
+                                gap: 10px;
+                                width: 100%;
+                                align-items: center;
+                            "
+                        >
+                            <input
+                                type="text"
+                                id="org_name"
+                                placeholder="e.g. Acme Corp — Service Center"
+                                style="
+                                    flex: 1;
+                                    padding: 10px;
+                                    border-radius: 6px;
+                                    border: 1px solid #d9d9d9;
+                                    font-size: 0.95rem;
+                                "
+                            />
+                            <button
+                                style="width: auto; padding: 10px 18px"
+                                onclick="saveOrgName()"
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
+
+                    <div
+                        class="setting-row"
+                        style="
+                            flex-direction: column;
+                            align-items: flex-start;
+                            gap: 10px;
+                        "
+                    >
+                        <div>
+                            <strong>Public Base URL for QR Codes</strong>
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                The network address phones must reach to join
+                                the queue (e.g.
+                                <code>http://192.168.1.10:5000</code>). Leave
+                                blank to use the kiosk browser's own origin.
+                            </div>
+                        </div>
+                        <div
+                            style="
+                                display: flex;
+                                gap: 10px;
+                                width: 100%;
+                                align-items: center;
+                            "
+                        >
+                            <input
+                                type="text"
+                                id="public_base_url"
+                                placeholder="http://192.168.1.10:5000"
+                                style="
+                                    flex: 1;
+                                    padding: 10px;
+                                    border-radius: 6px;
+                                    border: 1px solid #d9d9d9;
+                                    font-size: 0.95rem;
+                                "
+                            />
+                            <button
+                                style="width: auto; padding: 10px 18px"
+                                onclick="savePublicBaseUrl()"
+                            >
+                                Save
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Station Groups Management -->
+                <div class="card" id="groups-panel"></div>
+
+                <!-- Thermal Printer Configuration -->
+                <div class="card">
+                    <h3
+                        style="
+                            margin-top: 0;
+                            color: #1890ff;
+                            border-bottom: 1px solid #f0f0f0;
+                            padding-bottom: 10px;
+                        "
+                    >
+                        Thermal Receipt Printer
+                    </h3>
+
+                    <div class="setting-row">
+                        <div>
+                            <strong>Enable Physical Ticket Printing</strong>
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Shows a "Print Ticket" button on the kiosk
+                                screen so visitors can receive a paper queue
+                                number.
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input
+                                type="checkbox"
+                                id="thermal_printer_enabled"
+                                onchange="
+                                    toggleFeatureGate(
+                                        'thermal_printer_enabled_toggle',
+                                        this,
+                                    )
+                                "
+                            />
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div
+                        class="setting-row"
+                        style="
+                            flex-direction: column;
+                            align-items: flex-start;
+                            gap: 12px;
+                        "
+                    >
+                        <div>
+                            <strong>Connection Interface</strong>
+                            <div style="font-size: 0.85rem; color: #8c8c8c">
+                                Select how the printer is connected to this
+                                machine.
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 18px; flex-wrap: wrap">
+                            <label
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    cursor: pointer;
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="printer_interface"
+                                    value="usb"
+                                    onchange="switchPrinterInterface()"
+                                />
+                                USB
+                            </label>
+                            <label
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    cursor: pointer;
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="printer_interface"
+                                    value="serial"
+                                    onchange="switchPrinterInterface()"
+                                />
+                                Serial / RS-232
+                            </label>
+                            <label
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    cursor: pointer;
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="printer_interface"
+                                    value="network"
+                                    onchange="switchPrinterInterface()"
+                                />
+                                Network (TCP/IP)
+                            </label>
+                            <label
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    cursor: pointer;
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="printer_interface"
+                                    value="virtual"
+                                    onchange="switchPrinterInterface()"
+                                />
+                                🖥 Virtual (Preview Only)
+                            </label>
+                            <label
+                                style="
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 6px;
+                                    cursor: pointer;
+                                "
+                            >
+                                <input
+                                    type="radio"
+                                    name="printer_interface"
+                                    value="bluetooth"
+                                    onchange="switchPrinterInterface()"
+                                />
+                                🦷 Bluetooth (SPP)
+                            </label>
+                        </div>
+
+                        <!-- USB fields -->
+                        <div
+                            id="printer-usb-fields"
+                            style="
+                                width: 100%;
+                                display: flex;
+                                gap: 12px;
+                                flex-wrap: wrap;
+                            "
+                        >
+                            <div style="flex: 1; min-width: 180px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Vendor ID (hex)</label
+                                >
+                                <input
+                                    type="text"
+                                    id="printer_usb_vendor"
+                                    placeholder="e.g. 0x04b8"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                            <div style="flex: 1; min-width: 180px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Product ID (hex)</label
+                                >
+                                <input
+                                    type="text"
+                                    id="printer_usb_product"
+                                    placeholder="e.g. 0x0202"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Serial fields -->
+                        <div
+                            id="printer-serial-fields"
+                            style="
+                                width: 100%;
+                                display: flex;
+                                gap: 12px;
+                                flex-wrap: wrap;
+                                display: none;
+                            "
+                        >
+                            <div style="flex: 2; min-width: 180px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Serial Port</label
+                                >
+                                <input
+                                    type="text"
+                                    id="printer_serial_port"
+                                    placeholder="e.g. COM3 or /dev/ttyUSB0"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                            <div style="flex: 1; min-width: 120px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Baud Rate</label
+                                >
+                                <input
+                                    type="number"
+                                    id="printer_serial_baud"
+                                    placeholder="9600"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Network fields -->
+                        <div
+                            id="printer-network-fields"
+                            style="
+                                width: 100%;
+                                display: flex;
+                                gap: 12px;
+                                flex-wrap: wrap;
+                                display: none;
+                            "
+                        >
+                            <div style="flex: 2; min-width: 180px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Printer IP / Hostname</label
+                                >
+                                <input
+                                    type="text"
+                                    id="printer_network_host"
+                                    placeholder="e.g. 192.168.1.50"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                            <div style="flex: 1; min-width: 120px">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Port</label
+                                >
+                                <input
+                                    type="number"
+                                    id="printer_network_port"
+                                    placeholder="9100"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Bluetooth (SPP) fields -->
+                        <div
+                            id="printer-bluetooth-fields"
+                            style="
+                                width: 100%;
+                                display: none;
+                                flex-direction: column;
+                                gap: 10px;
+                            "
+                        >
+                            <div style="flex: 1">
+                                <label
+                                    style="
+                                        font-size: 0.85rem;
+                                        font-weight: bold;
+                                        display: block;
+                                        margin-bottom: 4px;
+                                    "
+                                    >Bluetooth COM Port</label
+                                >
+                                <input
+                                    type="text"
+                                    id="printer_bt_port"
+                                    placeholder="e.g. COM5 (Windows) or /dev/rfcomm0 (Linux)"
+                                    style="
+                                        width: 100%;
+                                        padding: 10px;
+                                        border-radius: 6px;
+                                        border: 1px solid #d9d9d9;
+                                        font-size: 0.95rem;
+                                        box-sizing: border-box;
+                                    "
+                                />
+                            </div>
+                            <div
+                                style="
+                                    font-size: 0.8rem;
+                                    color: #8c8c8c;
+                                    background: #f5f5f5;
+                                    border-radius: 6px;
+                                    padding: 10px 12px;
+                                    line-height: 1.6;
+                                "
+                            >
+                                💡 <strong>How to connect:</strong><br />
+                                1. Pair the printer in your OS Bluetooth
+                                settings.<br />
+                                2. <strong>Windows:</strong> Check Device
+                                Manager → Ports (COM &amp; LPT) for the outgoing
+                                COM port (e.g. <code>COM5</code>).<br />
+                                3. <strong>Linux:</strong> Run
+                                <code
+                                    >sudo rfcomm bind /dev/rfcomm0
+                                    &lt;BT_MAC&gt;</code
+                                >, then enter <code>/dev/rfcomm0</code>.<br />
+                                4. Baud rate is usually 9600 — change it in
+                                Serial fields if needed.
+                            </div>
+                        </div>
+
+                        <div
+                            style="
+                                display: flex;
+                                gap: 12px;
+                                flex-wrap: wrap;
+                                margin-top: 4px;
+                            "
+                        >
+                            <button
+                                style="width: auto; padding: 10px 20px"
+                                onclick="savePrinterConfig()"
+                            >
+                                Save Printer Settings
+                            </button>
+                            <button
+                                style="
+                                    width: auto;
+                                    padding: 10px 20px;
+                                    background: #722ed1;
+                                "
+                                onclick="testPrint()"
+                                id="test-print-btn"
+                            >
+                                Print Test Page
+                            </button>
+                        </div>
+                        <div
+                            id="printer-result-msg"
+                            style="
+                                font-size: 0.9rem;
+                                display: none;
+                                padding: 8px 12px;
+                                border-radius: 6px;
+                                margin-top: 2px;
+                            "
+                        ></div>
+                        <!-- Virtual receipt preview -->
+                        <div
+                            id="printer-preview-wrap"
+                            style="display: none; margin-top: 14px"
+                        >
+                            <div
+                                style="
+                                    font-size: 0.82rem;
+                                    color: #8c8c8c;
+                                    margin-bottom: 6px;
+                                    font-weight: bold;
+                                "
+                            >
+                                Receipt Preview
+                            </div>
+                            <pre
+                                id="printer-preview-pre"
+                                style="
+                                    font-family:
+                                        &quot;Courier New&quot;, Courier,
+                                        monospace;
+                                    font-size: 0.88rem;
+                                    background: #fff;
+                                    border: 1px solid #d9d9d9;
+                                    border-radius: 6px;
+                                    padding: 16px 20px;
+                                    margin: 0;
+                                    display: inline-block;
+                                    min-width: 320px;
+                                    box-shadow: 2px 4px 12px rgba(0, 0, 0, 0.08);
+                                    white-space: pre;
+                                    line-height: 1.45;
+                                "
+                            ></pre>
+                        </div>
+                    </div>
+                </div>
+                <!-- Hard System State Resets -->
+                <div class="card">
+                    <h3
+                        style="
+                            margin-top: 0;
+                            color: #ff4d4f;
+                            border-bottom: 1px solid #f0f0f0;
+                            padding-bottom: 10px;
+                        "
+                    >
+                        Dangerous Actions / Resets
+                    </h3>
+                    <p
+                        style="
+                            margin: 0 0 15px 0;
+                            font-size: 0.9rem;
+                            color: #595959;
+                        "
+                    >
+                        Forcing alterations here completely mutates the shared
+                        database states across the entire active network
+                        footprint instantly.
+                    </p>
+
+                    <div
+                        style="display: flex; gap: 15px; align-items: flex-end"
+                    >
+                        <div style="flex: 1">
+                            <label style="font-weight: bold; font-size: 0.9rem"
+                                >Hard-Set All Stations to #:</label
+                            >
+                            <input
+                                type="number"
+                                id="globalTargetReset"
+                                value="0"
+                                min="0"
+                            />
+                        </div>
+                        <button
+                            class="btn-danger"
+                            style="height: 45px"
+                            onclick="executeHardResetPayload()"
+                        >
+                            Force Reset All
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            const socket = io();
+            let verifiedAdminSessionToken = "";
+
+            socket.on("state_update", (state) => {
+                document.getElementById("qr_kiosk_enabled").checked =
+                    state.qr_kiosk_enabled;
+                document.getElementById("sound_alerts_enabled").checked =
+                    state.sound_alerts_enabled;
+                document.getElementById("show_arrows").checked =
+                    state.show_arrows;
+                document.getElementById("public_base_url").value =
+                    state.public_base_url || "";
+                document.getElementById("org_name").value =
+                    state.org_name || "";
+
+                // Printer settings
+                document.getElementById("thermal_printer_enabled").checked =
+                    state.thermal_printer_enabled;
+                const iface = state.printer_interface || "usb";
+                document
+                    .querySelectorAll("input[name='printer_interface']")
+                    .forEach((r) => {
+                        r.checked = r.value === iface;
+                    });
+                document.getElementById("printer_usb_vendor").value =
+                    state.printer_usb_vendor || "";
+                document.getElementById("printer_usb_product").value =
+                    state.printer_usb_product || "";
+                document.getElementById("printer_serial_port").value =
+                    state.printer_serial_port || "";
+                document.getElementById("printer_bt_port").value =
+                    state.printer_serial_port || "";
+                document.getElementById("printer_serial_baud").value =
+                    state.printer_serial_baud || 9600;
+                document.getElementById("printer_network_host").value =
+                    state.printer_network_host || "";
+                document.getElementById("printer_network_port").value =
+                    state.printer_network_port || 9100;
+                switchPrinterInterface();
+
+                renderGroupsPanel(state);
+            });
+
+            socket.on("auth_error", (msg) => {
+                alert("Action Denied by Server Core Rules: " + msg);
+                lockDashboardOut();
+            });
+
+            function authenticateConfigAdmin() {
+                const inputToken = document
+                    .getElementById("sysTokenInput")
+                    .value.trim();
+                if (!inputToken)
+                    return alert("Please present a token parameter.");
+                verifiedAdminSessionToken = inputToken;
+                document
+                    .getElementById("gate-container")
+                    .classList.add("hidden");
+                document
+                    .getElementById("main-config-dashboard")
+                    .classList.remove("hidden");
+            }
+
+            function lockDashboardOut() {
+                verifiedAdminSessionToken = "";
+                document.getElementById("sysTokenInput").value = "";
+                document
+                    .getElementById("main-config-dashboard")
+                    .classList.add("hidden");
+                document
+                    .getElementById("gate-container")
+                    .classList.remove("hidden");
+            }
+
+            function toggleFeatureGate(configKey, element) {
+                // Map the printer toggle to its real DB key
+                const realKey =
+                    configKey === "thermal_printer_enabled_toggle"
+                        ? "thermal_printer_enabled"
+                        : configKey;
+                socket.emit("admin_update_config", {
+                    token: verifiedAdminSessionToken,
+                    key: realKey,
+                    value: element.checked ? 1 : 0,
+                });
+            }
+
+            function saveOrgName() {
+                const name = document.getElementById("org_name").value.trim();
+                socket.emit("admin_set_org_name", {
+                    token: verifiedAdminSessionToken,
+                    name,
+                });
+            }
+
+            function savePublicBaseUrl() {
+                const url = document
+                    .getElementById("public_base_url")
+                    .value.trim();
+                socket.emit("admin_set_public_url", {
+                    token: verifiedAdminSessionToken,
+                    url,
+                });
+            }
+
+            function executeHardResetPayload() {
+                const targetValue =
+                    document.getElementById("globalTargetReset").value;
+                if (
+                    confirm(
+                        "Confirm destructive state update? All groups will reset to " +
+                            targetValue,
+                    )
+                ) {
+                    socket.emit("admin_reset_queue", {
+                        token: verifiedAdminSessionToken,
+                        target_number: parseInt(targetValue) || 0,
+                    });
+                }
+            }
+
+            // --- Station Groups Panel ---
+            function renderGroupsPanel(state) {
+                const panel = document.getElementById("groups-panel");
+                let html = `
+                    <h3 style="margin-top:0;color:#1890ff;border-bottom:1px solid #f0f0f0;padding-bottom:10px;">Station Groups &amp; Stations</h3>
+                    <div style="display:flex;gap:10px;margin-bottom:20px;align-items:center;">
+                        <input type="text" id="newGroupName" placeholder="New group name..."
+                            style="flex:1;padding:10px;border-radius:6px;border:1px solid #d9d9d9;font-size:0.95rem;" />
+                        <button onclick="addGroup()" style="width:auto;padding:10px 18px;">+ Add Group</button>
+                    </div>
+                `;
+                state.groups.forEach((g) => {
+                    html += `
+                    <div class="group-block">
+                        <div class="group-block-header">
+                            <div style="display:flex;flex-direction:column;gap:2px;">
+                                <strong style="font-size:1.05rem;">${escHtml(g.group_name)}</strong>
+                                <span style="font-size:0.8rem;color:#8c8c8c;">Active Pool Tickets Issued: <b style="color:#1890ff;">${g.last_issued_ticket}</b></span>
+                            </div>
+                            <div style="display:flex;gap:6px;align-items:center;">
+                                <span style="font-size:0.82rem;color:#8c8c8c;">Reset to #</span>
+                                <input type="number" class="input-sm" id="reset-num-${g.group_id}" value="0" min="0" />
+                                <button class="btn-danger btn-sm" onclick="resetGroup(${g.group_id})">Reset</button>
+                                <button class="btn-danger btn-sm" onclick="deleteGroup(${g.group_id})">Delete Group</button>
+                            </div>
+                        </div>
+                        <div style="margin-left:8px;">
+                    `;
+                    g.counters.forEach((c) => {
+                        const dir = c.direction || "";
+                        html += `
+                            <div class="station-row">
+                                <span>${escHtml(c.counter_name)}</span>
+                                <div style="display:flex;gap:6px;align-items:center;">
+                                    <select class="input-sm" onchange="setCounterDirection(${c.counter_id}, this.value)">
+                                        <option value="" ${dir === "" ? "selected" : ""}>No Arrow</option>
+                                        <option value="up" ${dir === "up" ? "selected" : ""}>&#8593; Up</option>
+                                        <option value="left" ${dir === "left" ? "selected" : ""}>&#8592; Left</option>
+                                        <option value="right" ${dir === "right" ? "selected" : ""}>&#8594; Right</option>
+                                    </select>
+                                    <button class="btn-danger btn-sm" onclick="deleteCounter(${c.counter_id})">Remove</button>
+                                </div>
+                            </div>
+                        `;
+                    });
+                    html += `
+                            <div style="display:flex;gap:8px;margin-top:10px;align-items:center;">
+                                <input type="text" id="new-counter-${g.group_id}" placeholder="Station name..."
+                                    style="flex:1;padding:8px;border-radius:4px;border:1px solid #d9d9d9;font-size:0.9rem;" />
+                                <button onclick="addCounter(${g.group_id})" style="width:auto;padding:8px 14px;font-size:0.9rem;">+ Add Station</button>
+                            </div>
+                        </div>
+                    </div>
+                    `;
+                });
+                panel.innerHTML = html;
+            }
+
+            function escHtml(str) {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+
+            function addGroup() {
+                const name = document
+                    .getElementById("newGroupName")
+                    .value.trim();
+                if (!name) return;
+                socket.emit("admin_add_group", {
+                    token: verifiedAdminSessionToken,
+                    name,
+                });
+                document.getElementById("newGroupName").value = "";
+            }
+
+            function deleteGroup(groupId) {
+                if (!confirm("Delete this group and all its stations?")) return;
+                socket.emit("admin_delete_group", {
+                    token: verifiedAdminSessionToken,
+                    group_id: groupId,
+                });
+            }
+
+            function addCounter(groupId) {
+                const name = document
+                    .getElementById("new-counter-" + groupId)
+                    .value.trim();
+                if (!name) return;
+                socket.emit("admin_add_counter", {
+                    token: verifiedAdminSessionToken,
+                    group_id: groupId,
+                    name,
+                });
+            }
+
+            function deleteCounter(counterId) {
+                socket.emit("admin_delete_counter", {
+                    token: verifiedAdminSessionToken,
+                    counter_id: counterId,
+                });
+            }
+
+            function setCounterDirection(counterId, direction) {
+                socket.emit("admin_set_counter_direction", {
+                    token: verifiedAdminSessionToken,
+                    counter_id: counterId,
+                    direction,
+                });
+            }
+
+            function resetGroup(groupId) {
+                const target =
+                    parseInt(
+                        document.getElementById("reset-num-" + groupId).value,
+                    ) || 0;
+                if (confirm("Reset group queue to #" + target + "?")) {
+                    socket.emit("admin_reset_queue", {
+                        token: verifiedAdminSessionToken,
+                        group_id: groupId,
+                        target_number: target,
+                    });
+                }
+            }
+
+            // --- Thermal Printer ---
+            function switchPrinterInterface() {
+                const iface =
+                    document.querySelector(
+                        "input[name='printer_interface']:checked",
+                    )?.value || "usb";
+                const isHardware = [
+                    "usb",
+                    "serial",
+                    "network",
+                    "bluetooth",
+                ].includes(iface);
+                document.getElementById("printer-usb-fields").style.display =
+                    iface === "usb" ? "flex" : "none";
+                document.getElementById("printer-serial-fields").style.display =
+                    iface === "serial" ? "flex" : "none";
+                document.getElementById(
+                    "printer-network-fields",
+                ).style.display = iface === "network" ? "flex" : "none";
+                document.getElementById(
+                    "printer-bluetooth-fields",
+                ).style.display = iface === "bluetooth" ? "flex" : "none";
+            }
+
+            function savePrinterConfig() {
+                const iface =
+                    document.querySelector(
+                        "input[name='printer_interface']:checked",
+                    )?.value || "usb";
+                socket.emit("admin_update_printer_config", {
+                    token: verifiedAdminSessionToken,
+                    thermal_printer_enabled: document.getElementById(
+                        "thermal_printer_enabled",
+                    ).checked,
+                    printer_interface: iface,
+                    printer_usb_vendor: document
+                        .getElementById("printer_usb_vendor")
+                        .value.trim(),
+                    printer_usb_product: document
+                        .getElementById("printer_usb_product")
+                        .value.trim(),
+                    // Bluetooth SPP reuses the serial_port column (its virtual COM port)
+                    printer_serial_port:
+                        iface === "bluetooth"
+                            ? document
+                                  .getElementById("printer_bt_port")
+                                  .value.trim()
+                            : document
+                                  .getElementById("printer_serial_port")
+                                  .value.trim(),
+                    printer_serial_baud:
+                        parseInt(
+                            document.getElementById("printer_serial_baud")
+                                .value,
+                        ) || 9600,
+                    printer_network_host: document
+                        .getElementById("printer_network_host")
+                        .value.trim(),
+                    printer_network_port:
+                        parseInt(
+                            document.getElementById("printer_network_port")
+                                .value,
+                        ) || 9100,
+                });
+                showPrinterMsg("Settings saved.", true);
+            }
+
+            function testPrint() {
+                const btn = document.getElementById("test-print-btn");
+                btn.disabled = true;
+                btn.textContent = "Printing...";
+                socket.emit("admin_test_print", {
+                    token: verifiedAdminSessionToken,
+                });
+            }
+
+            socket.on("printer_result", (data) => {
+                const btn = document.getElementById("test-print-btn");
+                btn.disabled = false;
+                btn.textContent = "Print Test Page";
+                showPrinterMsg(data.msg, data.success);
+                const wrap = document.getElementById("printer-preview-wrap");
+                if (data.preview) {
+                    document.getElementById("printer-preview-pre").textContent =
+                        data.preview;
+                    wrap.style.display = "block";
+                } else {
+                    wrap.style.display = "none";
+                }
+            });
+
+            function showPrinterMsg(msg, success) {
+                const el = document.getElementById("printer-result-msg");
+                el.textContent = msg;
+                el.style.display = "block";
+                el.style.background = success ? "#f6ffed" : "#fff2f0";
+                el.style.border = success
+                    ? "1px solid #b7eb8f"
+                    : "1px solid #ffa39e";
+                el.style.color = success ? "#389e0d" : "#cf1322";
+                clearTimeout(el._hideTimer);
+                el._hideTimer = setTimeout(() => {
+                    el.style.display = "none";
+                }, 5000);
+            }
+        </script>
+    </body>
+</html>

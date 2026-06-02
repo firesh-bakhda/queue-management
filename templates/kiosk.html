@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Lobby Kiosk Check-In Hub</title>
+        <script src="/static/socket.io.min.js"></script>
+        <script src="/static/qrcode.min.js"></script>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                background: #001529;
+                color: white;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                height: 100vh;
+                margin: 0;
+                text-align: center;
+            }
+            .container {
+                background: rgba(255, 255, 255, 0.04);
+                padding: 40px 50px;
+                border-radius: 24px;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+                max-width: 960px;
+                width: 92%;
+                text-align: center;
+            }
+            #qr-groups {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: center;
+                gap: 40px;
+                margin: 30px 0;
+            }
+            .qr-group {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+            .qr-group h2 {
+                font-size: 1.6rem;
+                color: #40a9ff;
+                margin: 0 0 16px 0;
+                font-weight: 700;
+            }
+            .qr-box {
+                background: white;
+                padding: 20px;
+                border-radius: 16px;
+                display: inline-block;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            }
+            .qr-url {
+                font-size: 0.72rem;
+                color: #a6adb4;
+                margin: 8px 0 0 0;
+                word-break: break-all;
+                max-width: 240px;
+            }
+            h1 {
+                font-size: 2.8rem;
+                margin: 0 0 10px 0;
+                color: #40a9ff;
+                font-weight: 800;
+            }
+            .suspended-msg {
+                font-size: 1.8rem;
+                color: #ff4d4f;
+                font-weight: bold;
+                display: none;
+            }
+            /* --- Group Selector Screen --- */
+            #group-selector {
+                position: fixed;
+                inset: 0;
+                background: #001529;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                z-index: 100;
+                padding: 30px;
+            }
+            .selector-title {
+                font-size: 2.6rem;
+                color: #40a9ff;
+                font-weight: 800;
+                margin-bottom: 14px;
+            }
+            .selector-sub {
+                font-size: 1.2rem;
+                color: #a6adb4;
+                margin-bottom: 50px;
+            }
+            #group-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 28px;
+                justify-content: center;
+                max-width: 1000px;
+            }
+            .group-btn {
+                min-width: 240px;
+                min-height: 150px;
+                font-size: 1.9rem;
+                font-weight: 800;
+                border-radius: 20px;
+                cursor: pointer;
+                padding: 28px 40px;
+                background: #0a1f3a;
+                color: #40a9ff;
+                border: 2px solid #1890ff;
+                transition:
+                    background 0.15s,
+                    transform 0.12s;
+                touch-action: manipulation;
+            }
+            .group-btn:hover,
+            .group-btn:active {
+                background: #1890ff;
+                color: #fff;
+                transform: scale(1.05);
+            }
+            .group-btn.all-btn {
+                background: #0b2e13;
+                color: #52c41a;
+                border-color: #52c41a;
+            }
+            .group-btn.all-btn:hover,
+            .group-btn.all-btn:active {
+                background: #52c41a;
+                color: #fff;
+            }
+            .back-btn {
+                position: fixed;
+                bottom: 20px;
+                right: 24px;
+                background: rgba(255, 255, 255, 0.05);
+                color: #595959;
+                border: 1px solid #333;
+                border-radius: 8px;
+                padding: 12px 20px;
+                font-size: 1rem;
+                cursor: pointer;
+                z-index: 10;
+                touch-action: manipulation;
+            }
+            .back-btn:hover {
+                background: rgba(255, 255, 255, 0.1);
+                color: #8c8c8c;
+            }
+
+            /* Print ticket button */
+            .print-ticket-btn {
+                margin-top: 18px;
+                min-width: 200px;
+                padding: 18px 30px;
+                font-size: 1.4rem;
+                font-weight: 800;
+                border-radius: 14px;
+                border: 2px solid #fa8c16;
+                background: #1f1000;
+                color: #fa8c16;
+                cursor: pointer;
+                transition:
+                    background 0.15s,
+                    transform 0.1s;
+                touch-action: manipulation;
+            }
+            .print-ticket-btn:hover,
+            .print-ticket-btn:active {
+                background: #fa8c16;
+                color: #fff;
+                transform: scale(1.04);
+            }
+            .print-ticket-btn:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+                transform: none;
+            }
+
+            /* Ticket confirmation overlay */
+            #ticket-confirm-overlay {
+                position: fixed;
+                inset: 0;
+                background: rgba(0, 21, 41, 0.92);
+                display: none;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                z-index: 200;
+            }
+            #ticket-confirm-overlay.visible {
+                display: flex;
+            }
+            .ticket-confirm-box {
+                background: #0a1f3a;
+                border: 2px solid #52c41a;
+                border-radius: 24px;
+                padding: 50px 60px;
+                text-align: center;
+                max-width: 480px;
+                width: 90%;
+            }
+            .ticket-confirm-label {
+                font-size: 1.2rem;
+                color: #a6adb4;
+                margin-bottom: 12px;
+            }
+            .ticket-confirm-group {
+                font-size: 1.5rem;
+                color: #40a9ff;
+                font-weight: 700;
+                margin-bottom: 20px;
+            }
+            .ticket-confirm-number {
+                font-size: 6rem;
+                font-weight: 900;
+                color: #52c41a;
+                line-height: 1;
+                margin-bottom: 20px;
+            }
+            .ticket-confirm-sub {
+                font-size: 1.1rem;
+                color: #a6adb4;
+                margin-bottom: 30px;
+            }
+            .ticket-confirm-close {
+                font-size: 1.2rem;
+                padding: 14px 36px;
+                border-radius: 10px;
+                background: #52c41a;
+                color: #fff;
+                border: none;
+                cursor: pointer;
+                font-weight: 700;
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Group Selector Screen -->
+        <div id="group-selector">
+            <div class="selector-title">Select Your Service</div>
+            <div class="selector-sub">
+                Choose a group to see its check-in QR code
+            </div>
+            <div id="group-buttons"></div>
+        </div>
+
+        <button
+            class="back-btn"
+            id="back-btn"
+            style="display: none"
+            onclick="showSelector()"
+        >
+            &#8592; Change Group
+        </button>
+
+        <!-- Ticket printed confirmation overlay -->
+        <div id="ticket-confirm-overlay">
+            <div class="ticket-confirm-box">
+                <div class="ticket-confirm-label">Your Queue Number</div>
+                <div class="ticket-confirm-group" id="confirm-group-name"></div>
+                <div class="ticket-confirm-number" id="confirm-ticket-number">
+                    —
+                </div>
+                <div class="ticket-confirm-sub" id="confirm-sub-msg">
+                    Please wait for your number to be called.
+                </div>
+                <!-- Virtual receipt preview (shown only in virtual mode) -->
+                <pre
+                    id="confirm-preview-pre"
+                    style="
+                        display: none;
+                        font-family:
+                            &quot;Courier New&quot;, Courier, monospace;
+                        font-size: 0.78rem;
+                        background: #fff;
+                        color: #222;
+                        border: 1px solid rgba(255, 255, 255, 0.2);
+                        border-radius: 8px;
+                        padding: 14px 18px;
+                        margin: 14px 0 6px;
+                        text-align: left;
+                        white-space: pre;
+                        line-height: 1.45;
+                        max-width: 100%;
+                        overflow-x: auto;
+                    "
+                ></pre>
+                <button
+                    class="ticket-confirm-close"
+                    onclick="closeTicketConfirm()"
+                >
+                    Done
+                </button>
+            </div>
+        </div>
+
+        <div class="container" id="kiosk-content" style="display: none">
+            <div id="active-kiosk-view">
+                <h1>Scan to Join Queue</h1>
+                <p style="font-size: 1.2rem; color: #a6adb4; margin: 0">
+                    Scan the QR code for your service group using your mobile
+                    camera app.
+                </p>
+                <div id="qr-groups"></div>
+                <p
+                    style="
+                        font-size: 1.1rem;
+                        color: #52c41a;
+                        font-weight: bold;
+                        margin: 0;
+                    "
+                >
+                    ✔ Dynamic Paperless Queue
+                </p>
+            </div>
+            <div id="suspended-kiosk-view" class="suspended-msg">
+                ⚠️ Queue Registrations Suspended by Admin
+            </div>
+        </div>
+
+        <script>
+            const socket = io();
+            let renderedGroupIds = [];
+            let renderedOrigin = null;
+            let lastState = null;
+            // -1 = all groups, null = selector showing, N = specific group_id
+            let selectedGroupId = null;
+
+            const urlParam = new URLSearchParams(window.location.search).get(
+                "group",
+            );
+            if (urlParam === "all") {
+                selectedGroupId = -1;
+                showKioskContent();
+            } else if (urlParam) {
+                selectedGroupId = parseInt(urlParam);
+                showKioskContent();
+            }
+
+            function showSelector() {
+                selectedGroupId = null;
+                renderedGroupIds = [];
+                renderedOrigin = null;
+                document.getElementById("group-selector").style.display =
+                    "flex";
+                document.getElementById("kiosk-content").style.display = "none";
+                document.getElementById("back-btn").style.display = "none";
+                if (lastState) buildButtons(lastState);
+            }
+
+            function showKioskContent() {
+                document.getElementById("group-selector").style.display =
+                    "none";
+                document.getElementById("kiosk-content").style.display =
+                    "block";
+                document.getElementById("back-btn").style.display = "block";
+                if (lastState) renderKiosk(lastState);
+            }
+
+            function selectGroup(id) {
+                selectedGroupId = id;
+                renderedGroupIds = [];
+                renderedOrigin = null;
+                showKioskContent();
+            }
+
+            function buildButtons(state) {
+                const container = document.getElementById("group-buttons");
+                container.innerHTML = "";
+                if (state.groups.length === 1) {
+                    selectGroup(state.groups[0].group_id);
+                    return;
+                }
+                state.groups.forEach((g) => {
+                    const btn = document.createElement("button");
+                    btn.className = "group-btn";
+                    btn.textContent = g.group_name;
+                    btn.onclick = () => selectGroup(g.group_id);
+                    container.appendChild(btn);
+                });
+                const allBtn = document.createElement("button");
+                allBtn.className = "group-btn all-btn";
+                allBtn.textContent = "All Groups";
+                allBtn.onclick = () => selectGroup(-1);
+                container.appendChild(allBtn);
+            }
+
+            function renderKiosk(state) {
+                const container = document.getElementById("qr-groups");
+                const groupsToShow =
+                    selectedGroupId === -1
+                        ? state.groups
+                        : state.groups.filter(
+                              (g) => g.group_id === selectedGroupId,
+                          );
+                const currentIds = groupsToShow.map((g) => g.group_id);
+                const origin =
+                    state.public_base_url && state.public_base_url.trim()
+                        ? state.public_base_url.trim()
+                        : window.location.origin;
+
+                if (
+                    JSON.stringify(currentIds) !==
+                        JSON.stringify(renderedGroupIds) ||
+                    origin !== renderedOrigin
+                ) {
+                    container.innerHTML = "";
+                    renderedGroupIds = currentIds;
+                    renderedOrigin = origin;
+                    groupsToShow.forEach((g) => {
+                        const url =
+                            origin + "/mobile_ticket?group=" + g.group_id;
+                        const div = document.createElement("div");
+                        div.className = "qr-group";
+                        let printBtn = "";
+                        if (state.thermal_printer_enabled) {
+                            printBtn = `<button class="print-ticket-btn" id="print-btn-${g.group_id}" onclick="requestPrintTicket(${g.group_id})">🖨 Print Ticket</button>`;
+                        }
+                        div.innerHTML = `<h2>${g.group_name}</h2><div id="qr-${g.group_id}" class="qr-box"></div><p class="qr-url">${url}</p>${printBtn}`;
+                        container.appendChild(div);
+                        new QRCode(
+                            document.getElementById("qr-" + g.group_id),
+                            {
+                                text: url,
+                                width: 220,
+                                height: 220,
+                                colorDark: "#000000",
+                                colorLight: "#ffffff",
+                                correctLevel: QRCode.CorrectLevel.H,
+                            },
+                        );
+                    });
+                }
+
+                document.getElementById("active-kiosk-view").style.display =
+                    state.qr_kiosk_enabled ? "block" : "none";
+                document.getElementById("suspended-kiosk-view").style.display =
+                    state.qr_kiosk_enabled ? "none" : "block";
+            }
+
+            socket.on("state_update", (state) => {
+                lastState = state;
+                if (selectedGroupId === null) buildButtons(state);
+                else renderKiosk(state);
+            });
+
+            function requestPrintTicket(groupId) {
+                const btn = document.getElementById("print-btn-" + groupId);
+                if (btn) {
+                    btn.disabled = true;
+                    btn.textContent = "Printing…";
+                }
+                socket.emit("kiosk_print_ticket", { group_id: groupId });
+            }
+
+            socket.on("kiosk_ticket_printed", (data) => {
+                // Re-enable button
+                const btn = document.getElementById(
+                    "print-btn-" + data.group_id,
+                );
+                if (btn) {
+                    btn.disabled = false;
+                    btn.textContent = "🖨 Print Ticket";
+                }
+                // Show confirmation overlay
+                document.getElementById("confirm-group-name").textContent =
+                    data.group_name || "";
+                document.getElementById("confirm-ticket-number").textContent =
+                    String(data.your_number).padStart(3, "0");
+                if (data.print_error) {
+                    document.getElementById("confirm-sub-msg").textContent =
+                        "⚠️ Printer error — note your number above.";
+                } else if (data.preview) {
+                    document.getElementById("confirm-sub-msg").textContent =
+                        "🖥 Virtual preview — no paper was printed.";
+                } else {
+                    document.getElementById("confirm-sub-msg").textContent =
+                        "Please wait for your number to be called.";
+                }
+                // Show receipt preview if in virtual mode
+                const pre = document.getElementById("confirm-preview-pre");
+                if (data.preview) {
+                    pre.textContent = data.preview;
+                    pre.style.display = "block";
+                } else {
+                    pre.style.display = "none";
+                }
+                const overlay = document.getElementById(
+                    "ticket-confirm-overlay",
+                );
+                overlay.classList.add("visible");
+                clearTimeout(overlay._autoClose);
+                overlay._autoClose = setTimeout(closeTicketConfirm, 12000);
+            });
+
+            function closeTicketConfirm() {
+                document
+                    .getElementById("ticket-confirm-overlay")
+                    .classList.remove("visible");
+            }
+        </script>
+    </body>
+</html>

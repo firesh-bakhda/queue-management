@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Your Queue Ticket</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/static/socket.io.min.js"></script>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                background: #f0f2f5;
+                margin: 0;
+                padding: 15px;
+                display: flex;
+                flex-direction: column;
+                min-height: 92vh;
+                justify-content: center;
+            }
+            .card {
+                background: white;
+                border-radius: 16px;
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+                overflow: hidden;
+                max-width: 400px;
+                margin: 0 auto;
+                width: 100%;
+                border-top: 8px solid #1890ff;
+                box-sizing: border-box;
+            }
+            .header {
+                background: #fafafa;
+                padding: 20px;
+                text-align: center;
+                border-bottom: 2px dashed #e8e8e8;
+            }
+            .body {
+                padding: 25px;
+                text-align: center;
+            }
+            .num {
+                font-size: 6rem;
+                font-weight: 900;
+                color: #1890ff;
+                margin: 15px 0;
+                line-height: 1;
+            }
+            .badge {
+                background: #e6f7ff;
+                color: #1890ff;
+                padding: 10px 20px;
+                border-radius: 20px;
+                font-weight: bold;
+                display: inline-block;
+                margin-top: 15px;
+                font-size: 1.05rem;
+            }
+            .active-call {
+                background: #fff1f0 !important;
+                color: #ff4d4f !important;
+                animation: pulse 1.4s infinite;
+                border: 1px solid #ffccc7;
+            }
+            @keyframes pulse {
+                0% {
+                    transform: scale(1);
+                }
+                50% {
+                    transform: scale(1.03);
+                }
+                100% {
+                    transform: scale(1);
+                }
+            }
+            button {
+                background: #52c41a;
+                color: white;
+                border: none;
+                padding: 18px;
+                font-size: 1.3rem;
+                font-weight: bold;
+                border-radius: 8px;
+                width: 100%;
+                cursor: pointer;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="header">
+                <h3 style="margin: 0; color: #262626; letter-spacing: 0.5px">
+                    VIRTUAL TICKET PANEL
+                </h3>
+                <small style="color: #8c8c8c" id="time-holder"
+                    >Dynamic Mobile Token Slot</small
+                >
+            </div>
+
+            <div class="body">
+                <!-- State Alpha: No ticket fetched yet -->
+                <div id="gate-view">
+                    <p
+                        style="
+                            color: #595959;
+                            font-size: 1.1rem;
+                            margin-bottom: 25px;
+                        "
+                    >
+                        Secure your position in the current active processing
+                        ledger below.
+                    </p>
+                    <button onclick="fetchTicket()">
+                        GENERATE TICKET NUMBER
+                    </button>
+                </div>
+
+                <!-- State Beta: Ticket assignment successfully logged -->
+                <div id="ticket-view" style="display: none">
+                    <p
+                        style="
+                            margin: 0;
+                            color: #8c8c8c;
+                            font-weight: bold;
+                            letter-spacing: 1px;
+                            font-size: 0.9rem;
+                        "
+                    >
+                        YOUR DESIGNATED NUMBER
+                    </p>
+                    <div class="num" id="num-field">000</div>
+                    <div
+                        id="ticket-acquired-time"
+                        style="
+                            font-size: 0.78rem;
+                            color: #8c8c8c;
+                            margin-top: 4px;
+                            margin-bottom: 2px;
+                        "
+                    ></div>
+                    <div
+                        id="station-view"
+                        style="
+                            display: none;
+                            margin-top: 10px;
+                            padding: 8px 18px;
+                            background: #e6f4ff;
+                            border: 1.5px solid #1890ff;
+                            border-radius: 8px;
+                            color: #1890ff;
+                            font-weight: bold;
+                            font-size: 1rem;
+                            letter-spacing: 0.5px;
+                        "
+                    ></div>
+
+                    <div
+                        style="
+                            border-top: 1px solid #f0f0f0;
+                            margin-top: 20px;
+                            padding-top: 15px;
+                        "
+                    >
+                        <p
+                            style="
+                                margin: 0 0 8px 0;
+                                color: #8c8c8c;
+                                font-weight: bold;
+                                font-size: 0.85rem;
+                            "
+                        >
+                            STATION PROCESSING MATRIX:
+                        </p>
+                        <div
+                            id="matrix-box"
+                            style="
+                                font-weight: 600;
+                                color: #434343;
+                                font-size: 1rem;
+                                text-align: left;
+                                max-width: 200px;
+                                margin: 0 auto;
+                            "
+                        ></div>
+                    </div>
+
+                    <div class="badge" id="badge-view">Waiting in Line</div>
+
+                    <div style="margin-top: 30px">
+                        <button
+                            id="cancel-btn"
+                            onclick="abandonSpot()"
+                            style="
+                                background: transparent;
+                                color: #ff4d4f;
+                                border: 1px solid #ff4d4f;
+                                padding: 10px;
+                                font-size: 0.9rem;
+                                font-weight: normal;
+                            "
+                        >
+                            Cancel Ticket &amp; Leave
+                        </button>
+                        <button
+                            id="return-home-btn"
+                            onclick="returnHome()"
+                            style="
+                                display: none;
+                                margin-top: 10px;
+                                background: #1890ff;
+                                color: #fff;
+                                border: none;
+                                padding: 10px 20px;
+                                font-size: 0.9rem;
+                                font-weight: bold;
+                                border-radius: 6px;
+                                width: 100%;
+                                cursor: pointer;
+                            "
+                        >
+                            Return to Homepage
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            const params = new URLSearchParams(window.location.search);
+            const groupId = params.get("group")
+                ? parseInt(params.get("group"))
+                : null;
+
+            const socket = io();
+            let myNum = localStorage.getItem("user_assigned_ticket")
+                ? parseInt(localStorage.getItem("user_assigned_ticket"))
+                : null;
+            const storedGroup = localStorage.getItem("user_ticket_group")
+                ? parseInt(localStorage.getItem("user_ticket_group"))
+                : null;
+
+            // Clear stale ticket if it belongs to a different group
+            if (myNum && storedGroup !== groupId) {
+                localStorage.removeItem("user_assigned_ticket");
+                localStorage.removeItem("user_ticket_group");
+                myNum = null;
+            }
+
+            if (myNum) {
+                renderActiveState();
+            }
+
+            function fetchTicket() {
+                if (!groupId) {
+                    alert("Invalid queue link. Please scan a valid QR code.");
+                    return;
+                }
+                socket.emit("request_mobile_ticket", { group_id: groupId });
+            }
+
+            socket.on("mobile_ticket_assigned", (data) => {
+                myNum = data.your_number;
+                localStorage.setItem("user_assigned_ticket", myNum);
+                localStorage.setItem("user_ticket_group", data.group_id);
+                const acquiredAt = new Date().toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                });
+                localStorage.setItem("user_ticket_time", acquiredAt);
+                document.getElementById("time-holder").innerText =
+                    "Assigned At: " + acquiredAt;
+                renderActiveState();
+            });
+
+            socket.on("notification_alert", (data) => alert(data.msg));
+
+            function renderActiveState() {
+                document.getElementById("gate-view").style.display = "none";
+                document.getElementById("ticket-view").style.display = "block";
+                document.getElementById("num-field").innerText = String(
+                    myNum,
+                ).padStart(3, "0");
+                const savedTime = localStorage.getItem("user_ticket_time");
+                if (savedTime) {
+                    document.getElementById("ticket-acquired-time").innerText =
+                        "Acquired: " + savedTime;
+                }
+            }
+
+            socket.on("state_update", (state) => {
+                if (!myNum || !groupId) return;
+                const group = state.groups.find((g) => g.group_id === groupId);
+                if (!group) return;
+
+                // Expire ticket if queue was reset or all counters have passed this number
+                const resetDetected = myNum > group.last_issued_ticket;
+                const allPast =
+                    group.counters.length > 0 &&
+                    group.counters.every(
+                        (c) => c.current_serving_number > myNum,
+                    );
+                if (resetDetected || allPast) {
+                    localStorage.removeItem("user_assigned_ticket");
+                    localStorage.removeItem("user_ticket_group");
+                    myNum = null;
+                    document.getElementById("ticket-view").style.display =
+                        "none";
+                    document.getElementById("gate-view").style.display =
+                        "block";
+                    return;
+                }
+
+                const container = document.getElementById("matrix-box");
+                container.innerHTML = "";
+
+                let calledToWindow = null;
+                group.counters.forEach((c) => {
+                    if (c.current_serving_number === myNum)
+                        calledToWindow = c.counter_name;
+                    const formatted =
+                        c.current_serving_number > 0
+                            ? String(c.current_serving_number).padStart(3, "0")
+                            : "---";
+                    container.innerHTML += `<div style="display:flex; justify-content:space-between; margin:4px 0;"><span>${c.counter_name}:</span> <b style="color:#1890ff;">${formatted}</b></div>`;
+                });
+
+                const stationView = document.getElementById("station-view");
+                if (calledToWindow) {
+                    stationView.innerText = `➜ Please go to: ${calledToWindow}`;
+                    stationView.style.display = "block";
+                    if ("vibrate" in navigator)
+                        navigator.vibrate([400, 200, 400]);
+                } else {
+                    stationView.style.display = "none";
+                }
+
+                const cancelBtn = document.getElementById("cancel-btn");
+                const returnBtn = document.getElementById("return-home-btn");
+                if (calledToWindow) {
+                    cancelBtn.disabled = true;
+                    cancelBtn.style.opacity = "0.35";
+                    cancelBtn.style.cursor = "not-allowed";
+                    returnBtn.style.display = "block";
+                } else {
+                    cancelBtn.disabled = false;
+                    cancelBtn.style.opacity = "1";
+                    cancelBtn.style.cursor = "pointer";
+                    returnBtn.style.display = "none";
+                }
+
+                const badge = document.getElementById("badge-view");
+                if (calledToWindow) {
+                    badge.style.display = "none";
+                } else {
+                    badge.style.display = "";
+                    badge.innerText = "Waiting in Line";
+                    badge.classList.remove("active-call");
+                }
+            });
+
+            function returnHome() {
+                localStorage.removeItem("user_assigned_ticket");
+                localStorage.removeItem("user_ticket_group");
+                localStorage.removeItem("user_ticket_time");
+                myNum = null;
+                window.location.href =
+                    window.location.pathname + window.location.search;
+            }
+
+            function abandonSpot() {
+                if (!confirm("Surrender your place in queue permanently?"))
+                    return;
+                socket.emit("cancel_mobile_ticket", { number: myNum });
+                localStorage.removeItem("user_assigned_ticket");
+                localStorage.removeItem("user_ticket_group");
+                localStorage.removeItem("user_ticket_time");
+                myNum = null;
+                document.getElementById("ticket-view").style.display = "none";
+                document.getElementById("gate-view").style.display = "block";
+            }
+        </script>
+    </body>
+</html>

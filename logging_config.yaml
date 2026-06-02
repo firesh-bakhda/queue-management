@@ -1,0 +1,305 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Queue System — Python logging configuration
+# Loaded at startup via logging.config.dictConfig (see logger.py).
+#
+# Layout
+#   formatters  – one formatter used everywhere (ContextFormatter appends extra
+#                 key=value fields supplied by the application)
+#   handlers    – one RotatingFileHandler per event/endpoint  +  one console handler
+#   loggers     – one named logger per event (queue.<name>) bound to its handler
+#   root        – WARNING+ to console only (catches third-party library noise)
+#
+# Tuning
+#   • Change 'level' on any logger to DEBUG / INFO / WARNING / ERROR
+#   • Change 'maxBytes' / 'backupCount' on any handler for rotation policy
+#   • Add 'h_console' to a logger's handlers list to mirror it to stderr
+# ──────────────────────────────────────────────────────────────────────────────
+
+version: 1
+disable_existing_loggers: false
+
+# ── Formatters ─────────────────────────────────────────────────────────────────
+formatters:
+    standard:
+        # ContextFormatter appends any extra fields as  key='value'  at line end
+        (): logger.ContextFormatter
+        fmt: "%(asctime)s  %(levelname)-8s  [%(name)s]  %(message)s"
+        datefmt: "%Y-%m-%dT%H:%M:%S"
+
+    console:
+        format: "[%(levelname)s] %(name)s: %(message)s"
+
+# ── Handlers ───────────────────────────────────────────────────────────────────
+handlers:
+    h_console:
+        class: logging.StreamHandler
+        stream: ext://sys.stderr
+        formatter: console
+        level: WARNING
+
+    h_system:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/system.log
+        maxBytes: 5242880 # 5 MB
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_http_views:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/http_views.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_connect:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/connect.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_mobile_ticket:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/mobile_ticket.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_cancel_mobile_ticket:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/cancel_mobile_ticket.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_counter_call_next:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/counter_call_next.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_counter_recall:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/counter_recall.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_skip:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_skip.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_reset_queue:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_reset_queue.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_update_config:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_update_config.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_set_org_name:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_set_org_name.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_set_public_url:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_set_public_url.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_add_group:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_add_group.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_delete_group:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_delete_group.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_add_counter:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_add_counter.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_delete_counter:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_delete_counter.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_set_counter_direction:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_set_counter_direction.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_update_printer_config:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_update_printer_config.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_admin_test_print:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/admin_test_print.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+    h_kiosk_print_ticket:
+        class: logging.handlers.RotatingFileHandler
+        filename: logs/kiosk_print_ticket.log
+        maxBytes: 5242880
+        backupCount: 5
+        formatter: standard
+        encoding: utf-8
+
+# ── Named loggers (one per event / endpoint) ───────────────────────────────────
+loggers:
+    queue.system:
+        handlers: [h_console, h_system]
+        level: DEBUG
+        propagate: false
+
+    queue.http_views:
+        handlers: [h_console, h_http_views]
+        level: DEBUG
+        propagate: false
+
+    queue.connect:
+        handlers: [h_console, h_connect]
+        level: DEBUG
+        propagate: false
+
+    queue.mobile_ticket:
+        handlers: [h_console, h_mobile_ticket]
+        level: DEBUG
+        propagate: false
+
+    queue.cancel_mobile_ticket:
+        handlers: [h_console, h_cancel_mobile_ticket]
+        level: DEBUG
+        propagate: false
+
+    queue.counter_call_next:
+        handlers: [h_console, h_counter_call_next]
+        level: DEBUG
+        propagate: false
+
+    queue.counter_recall:
+        handlers: [h_console, h_counter_recall]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_skip:
+        handlers: [h_console, h_admin_skip]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_reset_queue:
+        handlers: [h_console, h_admin_reset_queue]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_update_config:
+        handlers: [h_console, h_admin_update_config]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_set_org_name:
+        handlers: [h_console, h_admin_set_org_name]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_set_public_url:
+        handlers: [h_console, h_admin_set_public_url]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_add_group:
+        handlers: [h_console, h_admin_add_group]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_delete_group:
+        handlers: [h_console, h_admin_delete_group]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_add_counter:
+        handlers: [h_console, h_admin_add_counter]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_delete_counter:
+        handlers: [h_console, h_admin_delete_counter]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_set_counter_direction:
+        handlers: [h_console, h_admin_set_counter_direction]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_update_printer_config:
+        handlers: [h_console, h_admin_update_printer_config]
+        level: DEBUG
+        propagate: false
+
+    queue.admin_test_print:
+        handlers: [h_console, h_admin_test_print]
+        level: DEBUG
+        propagate: false
+
+    queue.kiosk_print_ticket:
+        handlers: [h_console, h_kiosk_print_ticket]
+        level: DEBUG
+        propagate: false
+
+# ── Root logger — catches third-party library output ───────────────────────────
+root:
+    level: WARNING
+    handlers: [h_console]

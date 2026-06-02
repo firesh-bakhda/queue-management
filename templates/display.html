@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Lobby Queue Matrix Board</title>
+        <script src="/static/socket.io.min.js"></script>
+        <style>
+            body {
+                display: flex;
+                margin: 0;
+                font-family: system-ui, sans-serif;
+                height: 100vh;
+                background: #001529;
+                color: white;
+                overflow: hidden;
+            }
+            #board-panel {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                padding: 40px;
+                justify-content: flex-start;
+            }
+            .grid-header {
+                display: grid;
+                grid-template-columns: 1fr 1fr 180px;
+                border-bottom: 5px solid #1890ff;
+                padding-bottom: 15px;
+                font-size: 2.8rem;
+                color: #8c8c8c;
+                font-weight: bold;
+            }
+            .counter-row {
+                display: grid;
+                grid-template-columns: 1fr 1fr 180px;
+                padding: 30px 0;
+                border-bottom: 1px solid #1f1f1f;
+                font-size: 5.5rem;
+                font-weight: 800;
+            }
+            .station-name {
+                display: flex;
+                align-items: center;
+                gap: 20px;
+                color: #e6f7ff;
+            }
+            .direction-arrow {
+                font-size: 5rem;
+                color: #52c41a;
+                text-shadow: 0 0 25px rgba(82, 196, 26, 0.35);
+                line-height: 1;
+                font-weight: 900;
+                -webkit-text-stroke: 20px #52c41a;
+                paint-order: stroke fill;
+            }
+            .serving-number {
+                color: #52c41a;
+                text-shadow: 0 0 25px rgba(82, 196, 26, 0.35);
+            }
+            .group-label {
+                font-size: 1.4rem;
+                color: #1890ff;
+                font-weight: 700;
+                padding: 20px 0 8px 0;
+                border-bottom: 2px solid #1f3a5c;
+                margin-bottom: 5px;
+                letter-spacing: 1px;
+            }
+            .hidden {
+                display: none !important;
+            }
+
+            /* --- Call-blink animation --- */
+            @keyframes call-row-glow {
+                0%,
+                100% {
+                    background: transparent;
+                    box-shadow: none;
+                }
+                50% {
+                    background: rgba(82, 196, 26, 0.18);
+                    box-shadow: inset 0 0 40px rgba(82, 196, 26, 0.22);
+                }
+            }
+            @keyframes call-num-flash {
+                0%,
+                100% {
+                    color: #52c41a;
+                    text-shadow: 0 0 45px rgba(82, 196, 26, 1);
+                }
+                50% {
+                    color: #ffffff;
+                    text-shadow: 0 0 18px rgba(255, 255, 255, 0.6);
+                }
+            }
+            @keyframes call-station-flash {
+                0%,
+                100% {
+                    color: #52c41a;
+                }
+                50% {
+                    color: #e6f7ff;
+                }
+            }
+            .blinking {
+                animation: call-row-glow 0.55s ease-in-out 8;
+                border-radius: 10px;
+            }
+            .blinking .serving-number,
+            .blinking .direction-arrow {
+                animation: call-num-flash 0.55s ease-in-out 8;
+            }
+            .blinking .station-name {
+                animation: call-station-flash 0.55s ease-in-out 8;
+            }
+
+            /* --- Group Selector Screen --- */
+            #group-selector {
+                position: fixed;
+                inset: 0;
+                background: #001529;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                z-index: 100;
+            }
+            .selector-title {
+                font-size: 2.2rem;
+                color: #8c8c8c;
+                font-weight: 700;
+                letter-spacing: 3px;
+                text-transform: uppercase;
+                margin-bottom: 50px;
+            }
+            #group-buttons {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 24px;
+                justify-content: center;
+                max-width: 1000px;
+                padding: 0 30px;
+            }
+            .group-btn {
+                min-width: 220px;
+                min-height: 130px;
+                font-size: 1.7rem;
+                font-weight: 700;
+                border-radius: 18px;
+                cursor: pointer;
+                padding: 24px 36px;
+                background: #0a1f3a;
+                color: #40a9ff;
+                border: 2px solid #1890ff;
+                transition:
+                    background 0.15s,
+                    transform 0.12s;
+                touch-action: manipulation;
+            }
+            .group-btn:hover,
+            .group-btn:active {
+                background: #1890ff;
+                color: #fff;
+                transform: scale(1.05);
+            }
+            .group-btn.all-btn {
+                background: #0b2e13;
+                color: #52c41a;
+                border-color: #52c41a;
+            }
+            .group-btn.all-btn:hover,
+            .group-btn.all-btn:active {
+                background: #52c41a;
+                color: #fff;
+            }
+            .back-btn {
+                position: fixed;
+                bottom: 20px;
+                right: 24px;
+                background: rgba(255, 255, 255, 0.05);
+                color: #595959;
+                border: 1px solid #333;
+                border-radius: 8px;
+                padding: 10px 18px;
+                font-size: 0.9rem;
+                cursor: pointer;
+                z-index: 10;
+                touch-action: manipulation;
+            }
+            .back-btn:hover {
+                background: rgba(255, 255, 255, 0.1);
+                color: #8c8c8c;
+            }
+        </style>
+    </head>
+    <body>
+        <!-- Group Selector Screen -->
+        <div id="group-selector">
+            <div class="selector-title">Select Display Group</div>
+            <div id="group-buttons"></div>
+        </div>
+
+        <button class="back-btn hidden" id="back-btn" onclick="showSelector()">
+            &#8592; Change Group
+        </button>
+
+        <div id="board-panel" class="hidden">
+            <div
+                id="org-name-banner"
+                style="
+                    display: none;
+                    text-align: center;
+                    font-size: 2rem;
+                    font-weight: 700;
+                    color: #ffffff;
+                    letter-spacing: 2px;
+                    text-transform: uppercase;
+                    margin-bottom: 18px;
+                    padding-bottom: 14px;
+                    border-bottom: 2px solid #1890ff;
+                "
+            ></div>
+            <div class="grid-header">
+                <div>STATION</div>
+                <div>CURRENTLY SERVING</div>
+                <div style="text-align: right"></div>
+            </div>
+            <div id="counter-matrix-rows"></div>
+        </div>
+
+        <script>
+            const socket = io();
+            let soundAllowed = true;
+            let lastState = null;
+            // -1 = all groups, null = selector showing, N = specific group_id
+            let selectedGroupId = null;
+
+            const urlParam = new URLSearchParams(window.location.search).get(
+                "group",
+            );
+            if (urlParam === "all") {
+                selectedGroupId = -1;
+                showBoard();
+            } else if (urlParam) {
+                selectedGroupId = parseInt(urlParam);
+                showBoard();
+            }
+
+            function showSelector() {
+                selectedGroupId = null;
+                document.getElementById("group-selector").style.display =
+                    "flex";
+                document.getElementById("board-panel").classList.add("hidden");
+                document.getElementById("back-btn").classList.add("hidden");
+                if (lastState) buildButtons(lastState);
+            }
+
+            function showBoard() {
+                document.getElementById("group-selector").style.display =
+                    "none";
+                document
+                    .getElementById("board-panel")
+                    .classList.remove("hidden");
+                document.getElementById("back-btn").classList.remove("hidden");
+                if (lastState) renderBoard(lastState);
+            }
+
+            function selectGroup(id) {
+                selectedGroupId = id;
+                showBoard();
+            }
+
+            function buildButtons(state) {
+                const container = document.getElementById("group-buttons");
+                container.innerHTML = "";
+                if (state.groups.length === 1) {
+                    selectGroup(state.groups[0].group_id);
+                    return;
+                }
+                state.groups.forEach((g) => {
+                    const btn = document.createElement("button");
+                    btn.className = "group-btn";
+                    btn.textContent = g.group_name;
+                    btn.onclick = () => selectGroup(g.group_id);
+                    container.appendChild(btn);
+                });
+                const allBtn = document.createElement("button");
+                allBtn.className = "group-btn all-btn";
+                allBtn.textContent = "All Groups";
+                allBtn.onclick = () => selectGroup(-1);
+                container.appendChild(allBtn);
+            }
+
+            function renderBoard(state) {
+                soundAllowed = state.sound_alerts_enabled;
+                const container = document.getElementById(
+                    "counter-matrix-rows",
+                );
+                container.innerHTML = "";
+
+                const banner = document.getElementById("org-name-banner");
+                if (state.org_name) {
+                    banner.innerText = state.org_name;
+                    banner.style.display = "block";
+                } else {
+                    banner.style.display = "none";
+                }
+
+                const arrowMap = {
+                    up: "⬆",
+                    left: "⬅",
+                    right: "➡",
+                };
+
+                const groupsToShow =
+                    selectedGroupId === -1
+                        ? state.groups
+                        : state.groups.filter(
+                              (g) => g.group_id === selectedGroupId,
+                          );
+                const showLabel =
+                    selectedGroupId === -1 && state.groups.length > 1;
+
+                groupsToShow.forEach((g) => {
+                    if (g.counters.length === 0) return;
+                    if (showLabel)
+                        container.innerHTML += `<div class="group-label">${g.group_name}</div>`;
+                    g.counters.forEach((c) => {
+                        const numberFormatted =
+                            c.current_serving_number > 0
+                                ? String(c.current_serving_number).padStart(
+                                      3,
+                                      "0",
+                                  )
+                                : "---";
+                        const arrowHtml =
+                            state.show_arrows && c.direction
+                                ? `<span class="direction-arrow">${arrowMap[c.direction]}</span>`
+                                : "";
+                        container.innerHTML += `
+                            <div class="counter-row" data-counter-id="${c.counter_id}">
+                                <div class="station-name">${c.counter_name}</div>
+                                <div class="serving-number">${numberFormatted}</div>
+                                <div style="text-align:right;display:flex;align-items:center;justify-content:flex-end;">${arrowHtml}</div>
+                            </div>`;
+                    });
+                });
+            }
+
+            socket.on("state_update", (state) => {
+                lastState = state;
+                if (selectedGroupId === null) buildButtons(state);
+                else renderBoard(state);
+            });
+
+            // ── Notification chime (C5 → E5 → G5 arpeggio) ──────────
+            function playCallChime() {
+                try {
+                    const ctx = new (
+                        window.AudioContext || window.webkitAudioContext
+                    )();
+                    [
+                        { freq: 523.25, t: 0.0, dur: 0.18 },
+                        { freq: 659.25, t: 0.15, dur: 0.18 },
+                        { freq: 783.99, t: 0.3, dur: 0.28 },
+                    ].forEach(({ freq, t, dur }) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.type = "sine";
+                        osc.frequency.value = freq;
+                        const at = ctx.currentTime + t;
+                        gain.gain.setValueAtTime(0, at);
+                        gain.gain.linearRampToValueAtTime(0.35, at + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, at + dur);
+                        osc.start(at);
+                        osc.stop(at + dur + 0.05);
+                    });
+                    setTimeout(() => ctx.close(), 1500);
+                } catch (e) {
+                    /* AudioContext not supported */
+                }
+            }
+
+            socket.on("trigger_audio_call", (data) => {
+                // 1. Blink the called row (always, regardless of sound setting)
+                const row = document.querySelector(
+                    `.counter-row[data-counter-id="${data.counter_id}"]`,
+                );
+                if (row) {
+                    row.classList.remove("blinking");
+                    requestAnimationFrame(() =>
+                        requestAnimationFrame(() => {
+                            row.classList.add("blinking");
+                            clearTimeout(row._blinkTimer);
+                            // 8 cycles × 0.55 s = 4.4 s → clear after 5 s
+                            row._blinkTimer = setTimeout(
+                                () => row.classList.remove("blinking"),
+                                5000,
+                            );
+                        }),
+                    );
+                }
+
+                if (!soundAllowed) return;
+
+                // 2. Chime first
+                playCallChime();
+
+                // 3. TTS announcement after chime finishes (~0.7 s)
+                setTimeout(() => {
+                    const synth = window.speechSynthesis;
+                    if (!synth) return;
+                    synth.cancel();
+                    const utter = new SpeechSynthesisUtterance(
+                        `Number ${data.number}, please proceed to counter ${data.counter_id}`,
+                    );
+                    utter.rate = 0.9;
+                    utter.pitch = 1.0;
+                    synth.speak(utter);
+                }, 750);
+            });
+        </script>
+    </body>
+</html>

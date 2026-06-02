@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <title>Operator Desk Terminal</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <script src="/static/socket.io.min.js"></script>
+        <style>
+            body {
+                font-family: system-ui, sans-serif;
+                padding: 20px;
+                max-width: 480px;
+                margin: auto;
+                background: #fafafa;
+                color: #333;
+            }
+            .card {
+                background: #fff;
+                padding: 22px;
+                border-radius: 10px;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+                margin-bottom: 15px;
+                border: 1px solid #eaeaea;
+            }
+            select,
+            input,
+            button {
+                width: 100%;
+                padding: 14px;
+                font-size: 1.1rem;
+                border-radius: 6px;
+                border: 1px solid #d9d9d9;
+                margin-top: 8px;
+                box-sizing: border-box;
+            }
+            button {
+                font-weight: bold;
+                cursor: pointer;
+                background: #1890ff;
+                color: #fff;
+                border: none;
+                margin-bottom: 8px;
+            }
+            .btn-success {
+                background: #52c41a;
+                font-size: 1.3rem;
+                padding: 18px;
+                transition:
+                    transform 0.1s ease,
+                    box-shadow 0.1s ease,
+                    background 0.1s ease;
+                box-shadow: 0 6px 0 #389e0d;
+            }
+            .btn-success:active {
+                transform: translateY(4px);
+                box-shadow: 0 2px 0 #389e0d;
+                background: #3f9c0e;
+            }
+            .btn-danger {
+                background: #ff4d4f;
+            }
+            .btn-sub {
+                background: #f5f5f5;
+                color: #595959;
+                border: 1px solid #d9d9d9;
+                transition:
+                    transform 0.1s ease,
+                    box-shadow 0.1s ease,
+                    background 0.1s ease;
+                box-shadow: 0 4px 0 #bfbfbf;
+            }
+            .btn-sub:active {
+                transform: translateY(3px);
+                box-shadow: 0 1px 0 #bfbfbf;
+                background: #e8e8e8;
+            }
+            .admin-zone {
+                border-top: 4px solid #ff4d4f;
+                display: none;
+            }
+        </style>
+    </head>
+    <body>
+        <h2 style="text-align: center; margin: 10px 0 20px 0; color: #111">
+            Service Desk Console
+        </h2>
+
+        <div class="card">
+            <label style="font-weight: bold; color: #555"
+                >Select Your Terminal Location:</label
+            >
+            <select id="counterSelect" onchange="updatePoolCount()"></select>
+        </div>
+
+        <div class="card" style="text-align: center">
+            <p style="margin: 0 0 10px 0; color: #8c8c8c; font-weight: bold">
+                Active Pool Tickets Issued
+            </p>
+            <div id="pool-count-container"></div>
+        </div>
+
+        <div class="card">
+            <button class="btn-success" onclick="callNext()">
+                CALL NEXT CLIENT
+            </button>
+            <button class="btn-sub" onclick="recall()">
+                RE-ANNOUNCE NUMBER
+            </button>
+        </div>
+
+        <div class="card" id="gate-card">
+            <input
+                type="password"
+                id="adminToken"
+                placeholder="Input Token to view Privileged Actions..."
+            />
+            <button class="btn-sub" onclick="unlockAdmin()">
+                Unlock Admin Settings
+            </button>
+        </div>
+
+        <!-- Privileged Area: Visible only after entering the initialization token -->
+        <div class="card admin-zone" id="adminBlock">
+            <h3 style="color: #ff4d4f; margin-top: 0">
+                Elevated Window Actions
+            </h3>
+            <button class="btn-danger" onclick="adminSkip()">
+                Force Skip Current Spot
+            </button>
+        </div>
+
+        <script>
+            const socket = io();
+            let token = "";
+            let lastState = null;
+
+            socket.on("state_update", (state) => {
+                lastState = state;
+                const sel = document.getElementById("counterSelect");
+                const currentVal = sel.value;
+                sel.innerHTML = "";
+                state.groups.forEach((g) => {
+                    const og = document.createElement("optgroup");
+                    og.label = g.group_name;
+                    g.counters.forEach((c) => {
+                        const opt = document.createElement("option");
+                        opt.value = c.counter_id;
+                        opt.textContent = c.counter_name;
+                        og.appendChild(opt);
+                    });
+                    sel.appendChild(og);
+                });
+                if (currentVal) sel.value = currentVal;
+                updatePoolCount();
+            });
+
+            function updatePoolCount() {
+                if (!lastState) return;
+                const container = document.getElementById(
+                    "pool-count-container",
+                );
+                const groups = lastState.groups;
+                if (groups.length === 1) {
+                    container.innerHTML = `<h2 style="margin:0;font-size:2.8rem;color:#135200;">${groups[0].last_issued_ticket}</h2>`;
+                } else {
+                    container.innerHTML = groups
+                        .map(
+                            (g) =>
+                                `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #f0f0f0;">
+                            <span style="color:#555;font-weight:600;">${g.group_name}</span>
+                            <span style="font-size:1.8rem;font-weight:800;color:#135200;">${g.last_issued_ticket}</span>
+                        </div>`,
+                        )
+                        .join("");
+                }
+            }
+
+            socket.on("notification_alert", (data) => alert(data.msg));
+            socket.on("auth_error", (msg) =>
+                alert("Authorization Expired: " + msg),
+            );
+
+            function getCounter() {
+                return document.getElementById("counterSelect").value;
+            }
+            function callNext() {
+                socket.emit("counter_call_next", { counter_id: getCounter() });
+            }
+            function recall() {
+                socket.emit("counter_recall", { counter_id: getCounter() });
+            }
+
+            function unlockAdmin() {
+                token = document.getElementById("adminToken").value.trim();
+                if (token) {
+                    document.getElementById("gate-card").style.display = "none";
+                    document.getElementById("adminBlock").style.display =
+                        "block";
+                }
+            }
+
+            function adminSkip() {
+                socket.emit("admin_skip", {
+                    token: token,
+                    counter_id: getCounter(),
+                });
+            }
+        </script>
+    </body>
+</html>
